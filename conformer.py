@@ -14,30 +14,41 @@ from torchvision.utils import make_grid
 from MobileNetV2 import mobilenet_v2
 writer = SummaryWriter('log/run' + time.strftime("%d-%m"))
 
+import timm
+import torch.nn as nn
+
+def build_mobilenetv4_backbone(
+    variant="mobilenetv4_conv_small",
+    pretrained=True,
+    out_indices=(0, 1, 2, 3, 4)
+):
+    backbone = timm.create_model(
+        variant,
+        pretrained=pretrained,
+        features_only=True,
+        out_indices=out_indices
+    )
+    return backbone
+
 class JLModule(nn.Module):
     def __init__(self, backbone):
         super(JLModule, self).__init__()
         self.backbone = backbone
         
 
-    def load_pretrained_model(self, model_path):
+    '''def load_pretrained_model(self, model_path):
         pretrained_dict = torch.load(model_path)
         model_dict = self.backbone.state_dict()
         pretrained_dict = {ka: va for ka, va in pretrained_dict.items() if ka in model_dict}
         model_dict.update(pretrained_dict)
-        self.backbone.load_state_dict(model_dict)
+        self.backbone.load_state_dict(model_dict)'''
         
 
     def forward(self, x):
 
         convr = self.backbone(x)
-        print("Backbone Features shape")
-        print("RGB1: ",convr[1].shape)
-        print("RGB2: ",convr[2].shape)
-        print("RGB3: ",convr[3].shape)
-        print("RGB4: ",convr[4].shape)
-     
-        
+   
+        #print(convr[1].shape, convr[2].shape, convr[3].shape, convr[4].shape)
 
         return convr[1], convr[2], convr[3], convr[4]
 
@@ -242,7 +253,7 @@ class Decoder(nn.Module):
 
         #lde_out3=self.upsample(lde_out[2])
         
-        edge_rgbd0=self.act(self.up21(self.up21(lde_out1)))
+        edge_rgbd0=self.up21(lde_out1)
         
         #edge_rgbd1=self.act(self.up21(lde_out2))
         #edge_rgbd2=self.act(self.up21(lde_out3))
@@ -266,7 +277,7 @@ class JL_DCF(nn.Module):
         
     def forward(self, f_all):
         conv1r, conv2r, conv3r, conv4r = self.JLModule(f_all)
-        lde_out = self.lde(conv2r)
+        lde_out = self.lde(conv1r)
         coarse_sal_rgb=self.coarse_layer(conv4r)
         rgb_h,rgb_m=self.gde_layers(conv3r, conv4r, coarse_sal_rgb)
 
@@ -277,7 +288,7 @@ class JL_DCF(nn.Module):
 
 def build_model(network='conformer', base_model_cfg='conformer'):
    
-        backbone= mobilenet_v2()
+        backbone = build_mobilenetv4_backbone(variant="mobilenetv4_conv_small",pretrained=True)
         
    
 
